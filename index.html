@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Apresentação Ellum</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    color: #fff;
+  }
+
+  #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; background: #000; }
+  #phone-frame { position: relative; width: 100%; height: 100vh; background: #000; overflow: hidden; }
+
+  .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  #home-screen { background: #000; }
+  #home-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 16px 0; z-index: 2; }
+  #logo-container { display: flex; flex-direction: column; align-items: center; width: 100%; padding-top: 20px; }
+  #logo { height: 48px; width: auto; filter: brightness(0) invert(1); }
+
+  #btn-add {
+    position: absolute; top: 16px; right: 16px;
+    width: 44px; height: 44px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; font-size: 24px; border-radius: 50%;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; z-index: 5;
+  }
+  #btn-add:hover { background: rgba(255,255,255,0.2); }
+  #btn-add:active { transform: scale(0.9); }
+
+  #storage-prompt { display: none; }
+
+  #client-grid {
+    flex: 1; overflow-y: auto; padding: 16px; display: grid;
+    grid-template-columns: 1fr; gap: 12px; align-content: start;
+    scrollbar-width: none;
+  }
+  #client-grid::-webkit-scrollbar { display: none; }
+
+  .client-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px; overflow: hidden; cursor: pointer;
+    transition: all 0.2s; display: flex; flex-direction: row;
+    align-items: center; height: 80px;
+  }
+  .client-card:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); }
+  .client-card:active { transform: scale(0.97); }
+  .client-card-thumb {
+    width: 80px; height: 80px; flex-shrink: 0;
+    background: rgba(255,255,255,0.03);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .client-card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .client-card-thumb .placeholder { font-size: 28px; opacity: 0.2; }
+  .client-card-info { flex: 1; padding: 10px 12px; min-width: 0; }
+  .client-card-name { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .client-card-count { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+  .client-options { display: flex; gap: 8px; margin-top: 4px; }
+
+  #btn-back {
+    position: absolute; top: 12px; left: 12px; z-index: 20;
+    width: 36px; height: 36px;
+    background: rgba(0,0,0,0.5); border: none;
+    color: #fff; font-size: 18px; border-radius: 50%;
+    cursor: pointer; backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #btn-back:hover { background: rgba(0,0,0,0.7); }
+
+  #zoom-indicator {
+    position: absolute; top: 12px; right: 12px; z-index: 20;
+    background: rgba(0,0,0,0.5); backdrop-filter: blur(8px);
+    padding: 6px 12px; border-radius: 8px;
+    font-size: 12px; color: rgba(255,255,255,0.7);
+    pointer-events: none;
+  }
+
+  .modal-overlay {
+    display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85); backdrop-filter: blur(12px);
+    z-index: 30; padding: 40px 24px;
+  }
+  .modal-overlay.open { display: flex; flex-direction: column; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .modal-header h2 { font-size: 18px; font-weight: 600; }
+  .modal-close { background: none; border: none; color: rgba(255,255,255,0.5); font-size: 24px; cursor: pointer; }
+  .modal-close:hover { color: #fff; }
+  .modal-body { flex: 1; overflow-y: auto; }
+  .modal-input {
+    width: 100%; padding: 14px 16px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+    color: #fff; font-size: 15px; outline: none; margin-bottom: 16px;
+  }
+  .modal-input:focus { border-color: rgba(64,150,255,0.5); }
+
+  .image-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; background: rgba(255,255,255,0.04);
+    border-radius: 10px; margin-bottom: 8px;
+  }
+  .image-item-icon { font-size: 20px; opacity: 0.4; flex-shrink: 0; }
+  .image-item-info { flex: 1; min-width: 0; }
+  .image-item-name-input {
+    width: 100%; padding: 6px 10px; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+    color: #fff; font-size: 13px; outline: none;
+  }
+  .image-item-name-input:focus { border-color: rgba(64,150,255,0.5); }
+  .image-item-size { font-size: 11px; color: rgba(255,255,255,0.4); white-space: nowrap; }
+
+  .btn-primary {
+    width: 100%; padding: 14px; background: rgba(64,150,255,0.2);
+    border: 1px solid rgba(64,150,255,0.4); border-radius: 12px;
+    color: #4096ff; font-size: 15px; font-weight: 500; cursor: pointer;
+    transition: all 0.2s; margin-top: 8px;
+  }
+  .btn-primary:hover { background: rgba(64,150,255,0.3); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-secondary {
+    width: 100%; padding: 14px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+    color: #fff; font-size: 15px; cursor: pointer; transition: all 0.2s; margin-top: 8px;
+  }
+  .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+
+  .client-options { display: flex; gap: 8px; margin-top: 4px; }
+  .client-options button {
+    background: none; border: none; color: rgba(255,255,255,0.3); font-size: 12px;
+    cursor: pointer; padding: 2px 6px; border-radius: 4px;
+  }
+  .client-options button:hover { color: #fff; background: rgba(255,255,255,0.1); }
+  .client-options button.danger:hover { color: #ff4d4f; }
+
+  .manage-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    background: rgba(255,255,255,0.04); border-radius: 10px; margin-bottom: 8px;
+  }
+  .manage-item .handle { cursor: grab; font-size: 16px; opacity: 0.3; flex-shrink: 0; }
+  .manage-item input {
+    flex: 1; padding: 6px 10px; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+    color: #fff; font-size: 13px; outline: none; min-width: 0;
+  }
+  .manage-item input:focus { border-color: rgba(64,150,255,0.5); }
+  .manage-item .btn-up, .manage-item .btn-down {
+    background: none; border: none; color: rgba(255,255,255,0.4);
+    font-size: 16px; cursor: pointer; padding: 4px; flex-shrink: 0;
+  }
+  .manage-item .btn-up:hover, .manage-item .btn-down:hover { color: #fff; }
+  .manage-item .btn-remove {
+    background: none; border: none; color: rgba(255,255,255,0.3);
+    font-size: 16px; cursor: pointer; padding: 4px; flex-shrink: 0;
+  }
+  .manage-item .btn-remove:hover { color: #ff4d4f; }
+
+  .toast {
+    position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: rgba(255,255,255,0.1); backdrop-filter: blur(12px);
+    padding: 10px 20px; border-radius: 10px; font-size: 13px;
+    z-index: 40; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  #viewer { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+  #viewer canvas { display: block; width: 100% !important; height: 100% !important; }
+  #ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+  #ui-overlay > * { pointer-events: auto; }
+  #top-bar { position: absolute; top: 0; left: 0; right: 0; padding: 12px 16px; background: linear-gradient(180deg, rgba(0,0,0,0.7) 0%, transparent 100%); display: flex; justify-content: center; align-items: flex-start; text-align: center; }
+  #client-info { color: #fff; font-size: 12px; opacity: 0.8; }
+  #client-name { font-size: 16px; font-weight: 600; color: #fff; }
+  #bottom-nav { position: absolute; bottom: 0; left: 0; right: 0; padding: 16px; background: linear-gradient(0deg, rgba(0,0,0,0.8) 0%, transparent 100%); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .nav-btn { background: rgba(255,255,255,0.12); border: none; color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; backdrop-filter: blur(8px); transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+  .nav-btn:active { transform: scale(0.9); }
+  .nav-btn:hover { background: rgba(255,255,255,0.2); }
+  #scene-indicator { flex: 1; text-align: center; color: #fff; }
+  #scene-name { font-size: 15px; font-weight: 500; display: block; }
+  #scene-counter { font-size: 11px; opacity: 0.6; display: block; margin-top: 2px; }
+  #dots-container { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 10; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.3); transition: all 0.3s; }
+  .dot.active { background: #fff; width: 18px; border-radius: 3px; }
+  #transition-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; z-index: 15; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
+  #transition-overlay.fade { opacity: 1; }
+  #hint { position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.5); font-size: 12px; background: rgba(0,0,0,0.4); padding: 6px 14px; border-radius: 20px; backdrop-filter: blur(4px); transition: opacity 0.5s; white-space: nowrap; z-index: 11; }
+  #hint.hidden { opacity: 0; }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #phone-frame { height: 100vh; }
+    #home-header { padding-top: 8px; }
+    #logo { height: 32px; }
+    #client-grid { padding: 8px 16px; gap: 8px; }
+    .client-card { height: 64px; }
+    .client-card-thumb { width: 64px; height: 64px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="phone-frame">
+    <div id="home-screen" class="screen active">
+      <div id="home-header">
+        <div id="logo-container">
+          <img id="logo" src="assets/logo_ellum.png" alt="Ellum">
+        </div>
+        <button id="btn-add" title="Adicionar cliente">+</button>
+      </div>
+      <div id="storage-prompt"></div>
+      <div id="client-grid"></div>
+    </div>
+
+    <div id="viewer-screen" class="screen">
+      <div id="viewer"></div>
+      <div id="transition-overlay"></div>
+      <button id="btn-back">←</button>
+      <div id="ui-overlay">
+        <div id="top-bar">
+          <div>
+            <div style="visibility:hidden">.</div>
+            <div id="client-name">—</div>
+          </div>
+        </div>
+        <div id="zoom-indicator">100%</div>
+        <div id="dots-container"></div>
+        <div id="hint">Arraste para olhar ao redor</div>
+        <div id="bottom-nav">
+          <button class="nav-btn" id="prev-btn">◀</button>
+          <div id="scene-indicator">
+            <span id="scene-name">—</span>
+            <span id="scene-counter">—</span>
+          </div>
+          <button class="nav-btn" id="next-btn">▶</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-new-client" class="modal-overlay">
+      <div class="modal-header">
+        <h2>Novo Cliente</h2>
+        <button class="modal-close" onclick="closeModal('modal-new-client')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input id="input-client-name" class="modal-input" placeholder="Nome do cliente" autofocus>
+        <button class="btn-primary" onclick="createClient()">Criar</button>
+      </div>
+    </div>
+
+    <div id="modal-add-images" class="modal-overlay">
+      <div class="modal-header">
+        <h2 id="modal-add-title">Adicionar Ambientes</h2>
+        <button class="modal-close" onclick="closeModal('modal-add-images')">✕</button>
+      </div>
+      <div class="modal-body">
+        <button class="btn-secondary" onclick="pickImages()">📁 Selecionar imagens 360°</button>
+        <div id="img-preview-grid"></div>
+        <div id="selected-images"></div>
+        <button class="btn-primary" id="btn-save-images" onclick="saveImages()" style="display:none">Salvar ambientes</button>
+      </div>
+    </div>
+
+    <div id="modal-set-folder" class="modal-overlay" style="display:none"></div>
+
+    <div id="modal-manage" class="modal-overlay">
+      <div class="modal-header">
+        <h2 id="manage-title">Gerenciar Ambientes</h2>
+        <button class="modal-close" onclick="closeManage()">✕</button>
+      </div>
+      <div class="modal-body" id="manage-body"></div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+let appData = { clients: [] };
+let currentClientId = null;
+
+let renderer, scene, camera;
+let scenes = []; let currentViewerIndex = 0;
+let isDragging = false;
+let prevPointer = { x: 0, y: 0 };
+const rotEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+let pointerMap = new Map();
+let lastPinchDist = 0;
+let sceneGroup; let hotspotObjects = [];
+let isTransitioning = false;
+let selectedFiles = [];
+
+// ─── WEB STORAGE ──────────────────────────────────────────
+
+function idb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('ellum-web', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('images');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function idbGet(key) {
+  return idb().then(db => new Promise((resolve, reject) => {
+    const req = db.transaction('images', 'readonly').objectStore('images').get(key);
+    req.onsuccess = () => { resolve(req.result); db.close(); };
+    req.onerror = () => { reject(req.error); db.close(); };
+  }));
+}
+
+function idbPut(key, blob) {
+  return idb().then(db => new Promise((resolve, reject) => {
+    const req = db.transaction('images', 'readwrite').objectStore('images').put(blob, key);
+    req.onsuccess = () => { resolve(); db.close(); };
+    req.onerror = () => { reject(req.error); db.close(); };
+  }));
+}
+
+function idbDel(key) {
+  return idb().then(db => new Promise((resolve, reject) => {
+    const req = db.transaction('images', 'readwrite').objectStore('images').delete(key);
+    req.onsuccess = () => { resolve(); db.close(); };
+    req.onerror = () => { reject(req.error); db.close(); };
+  }));
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem('ellum-data');
+    appData = raw ? JSON.parse(raw) : { clients: [] };
+    if (!appData.clients) appData.clients = [];
+  } catch { appData = { clients: [] }; }
+}
+
+function saveData() {
+  localStorage.setItem('ellum-data', JSON.stringify(appData));
+}
+
+function selectFiles() {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.onchange = () => resolve(Array.from(input.files));
+    input.click();
+  });
+}
+
+async function storeImages(clientId, files) {
+  const results = [];
+  for (const file of files) {
+    const ext = '.' + file.name.split('.').pop();
+    const base = file.name.replace(/\.[^.]+$/, '');
+    let name = file.name;
+    let c = 1;
+    while (await idbGet(clientId + '/' + name)) name = base + '(' + (c++) + ')' + ext;
+    await idbPut(clientId + '/' + name, file);
+    results.push({ fileName: name, name: base.replace(/[_-]/g, ' ') });
+  }
+  return results;
+}
+
+async function imgUrl(clientId, fileName) {
+  const blob = await idbGet(clientId + '/' + fileName);
+  return blob ? URL.createObjectURL(blob) : null;
+}
+
+// ─── HOME ────────────────────────────────────────────────
+
+async function renderHome() {
+  loadData();
+  const grid = document.getElementById('client-grid');
+  grid.style.display = 'grid';
+  grid.innerHTML = '';
+  if (appData.clients.length === 0) {
+    grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:rgba(255,255,255,0.2);margin-top:40px;font-size:14px">Nenhum cliente ainda.<br>Clique em + para adicionar</p>';
+    return;
+  }
+  for (const client of appData.clients) {
+    const card = document.createElement('div');
+    card.className = 'client-card';
+    let thumb = '<span class="placeholder">📷</span>';
+    if (client.panoramas && client.panoramas.length > 0) {
+      const url = await imgUrl(client.id, client.panoramas[0].fileName);
+      if (url) thumb = `<img src="${url}" loading="lazy">`;
+    }
+    card.innerHTML = `
+      <div class="client-card-thumb">${thumb}</div>
+      <div class="client-card-info">
+        <div class="client-card-name">${client.name}</div>
+        <div class="client-card-count">${client.panoramas ? client.panoramas.length : 0} ambientes</div>
+        <div class="client-options">
+          <button data-addimages="${client.id}">+ Adicionar</button>
+          <button data-manage="${client.id}">✎ Gerenciar</button>
+          <button class="danger" data-delete="${client.id}">Excluir</button>
+        </div>
+      </div>`;
+    card.onclick = e => {
+      if (e.target.closest('[data-delete]')) return deleteClient(client.id);
+      if (e.target.closest('[data-addimages]')) return addMoreImages(client.id);
+      if (e.target.closest('[data-manage]')) return openManage(client.id);
+      openClient(client.id);
+    };
+    grid.appendChild(card);
+  }
+}
+
+async function openClient(clientId) {
+  currentClientId = clientId;
+  const client = appData.clients.find(c => c.id === clientId);
+  if (!client) return;
+  if (!client.panoramas || client.panoramas.length === 0) {
+    document.getElementById('modal-add-title').textContent = `Adicionar Ambientes - ${client.name}`;
+    openModal('modal-add-images');
+    return;
+  }
+  startViewer(client);
+}
+
+function addMoreImages(clientId) {
+  currentClientId = clientId;
+  const client = appData.clients.find(c => c.id === clientId);
+  document.getElementById('modal-add-title').textContent = `Adicionar Ambientes - ${client.name}`;
+  document.getElementById('selected-images').innerHTML = '';
+  document.getElementById('img-preview-grid').innerHTML = '';
+  document.getElementById('btn-save-images').style.display = 'none';
+  selectedFiles = [];
+  openModal('modal-add-images');
+}
+
+async function deleteClient(clientId) {
+  if (!confirm('Excluir este cliente e todas as imagens?')) return;
+  const client = appData.clients.find(c => c.id === clientId);
+  if (client && client.panoramas) {
+    for (const p of client.panoramas) await idbDel(clientId + '/' + p.fileName);
+  }
+  appData.clients = appData.clients.filter(c => c.id !== clientId);
+  saveData();
+  renderHome();
+  toast('Cliente excluído');
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ─── CLIENTE ─────────────────────────────────────────────
+
+function createClient() {
+  const input = document.getElementById('input-client-name');
+  const name = input.value.trim();
+  if (!name) { toast('Digite um nome'); return; }
+  appData.clients.push({ id: crypto.randomUUID(), name, createdAt: new Date().toISOString().split('T')[0], panoramas: [] });
+  saveData();
+  input.value = '';
+  closeModal('modal-new-client');
+  renderHome();
+  toast('Cliente criado');
+}
+
+// ─── IMAGENS ─────────────────────────────────────────────
+
+async function pickImages() {
+  const files = await selectFiles();
+  if (!files || files.length === 0) return;
+  selectedFiles = files;
+  const list = document.getElementById('selected-images');
+  let html = '';
+  for (let i = 0; i < files.length; i++) {
+    const name = files[i].name.replace(/\.[^.]+$/, '').replace(/[_-]/g, ' ');
+    html += `<div class="image-item">
+      <span class="image-item-icon">📷</span>
+      <div class="image-item-info">
+        <input class="image-item-name-input" data-idx="${i}" value="${name}">
+        <div class="image-item-size">${(files[i].size / 1024 / 1024).toFixed(1)} MB</div>
+      </div>
+    </div>`;
+  }
+  list.innerHTML = html;
+  document.getElementById('btn-save-images').style.display = 'block';
+}
+
+async function saveImages() {
+  if (!currentClientId || selectedFiles.length === 0) return;
+  const client = appData.clients.find(c => c.id === currentClientId);
+  if (!client) return;
+  const names = Array.from(document.querySelectorAll('.image-item-name-input')).map(inp => inp.value.trim() || 'Ambiente');
+  const results = await storeImages(currentClientId, selectedFiles);
+  if (!client.panoramas) client.panoramas = [];
+  results.forEach((r, i) => client.panoramas.push({ id: crypto.randomUUID(), fileName: r.fileName, name: names[i] || r.name }));
+  saveData();
+  selectedFiles = [];
+  document.getElementById('selected-images').innerHTML = '';
+  document.getElementById('img-preview-grid').innerHTML = '';
+  document.getElementById('btn-save-images').style.display = 'none';
+  closeModal('modal-add-images');
+  await renderHome();
+  startViewer(client);
+  toast('Ambientes salvos');
+}
+
+// ─── VIEWER 360° ─────────────────────────────────────────
+
+function switchToViewer() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('viewer-screen').classList.add('active');
+  setTimeout(resizeViewer, 50);
+}
+
+function switchToHome() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('home-screen').classList.add('active');
+  renderHome();
+}
+
+async function startViewer(client) {
+  switchToViewer();
+  document.getElementById('client-name').textContent = client.name;
+  const panoramas = client.panoramas;
+  if (!panoramas || panoramas.length === 0) return;
+  scenes = []; hotspotObjects = [];
+  const multi = panoramas.length > 1;
+  for (const pano of panoramas) {
+    const tex = await loadTex(client.id, pano.fileName);
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(500, 128, 128), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })));
+    if (multi) {
+      const idx = panoramas.indexOf(pano);
+      const hm = new THREE.MeshBasicMaterial({ color: 0x4096ff, transparent: true, opacity: 0.7 });
+      const hg = new THREE.SphereGeometry(3, 12, 12);
+      const n = new THREE.Mesh(hg, hm); n.position.copy(hotspotPosition(0.8, 0));
+      n.userData = { targetId: panoramas[(idx + 1) % panoramas.length].id }; g.add(n); hotspotObjects.push(n);
+      const p = new THREE.Mesh(hg, hm); p.position.copy(hotspotPosition(-0.8, 0));
+      p.userData = { targetId: panoramas[(idx - 1 + panoramas.length) % panoramas.length].id }; g.add(p); hotspotObjects.push(p);
+    }
+    g.visible = false;
+    sceneGroup.add(g);
+    scenes.push({ group: g, data: pano });
+  }
+  currentViewerIndex = 0;
+  showViewerScene(0);
+}
+
+function hotspotPosition(theta, phi) {
+  return new THREE.Vector3(495 * Math.cos(theta + Math.PI/2) * Math.cos(phi), 495 * Math.sin(phi), 495 * Math.sin(theta + Math.PI/2) * Math.cos(phi));
+}
+
+async function loadTex(clientId, fileName) {
+  const url = await imgUrl(clientId, fileName);
+  if (!url) { const c = document.createElement('canvas'); c.width = 2; c.height = 2; c.getContext('2d').fillRect(0, 0, 2, 2); return new THREE.CanvasTexture(c); }
+  return new Promise(resolve => {
+    new THREE.TextureLoader().load(url, tex => {
+      tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false; tex.repeat.x = -1; tex.center.x = 0.5;
+      resolve(tex);
+    }, undefined, () => {
+      const c = document.createElement('canvas'); c.width = 2; c.height = 2;
+      c.getContext('2d').fillStyle = '#222'; c.getContext('2d').fillRect(0, 0, 2, 2);
+      resolve(new THREE.CanvasTexture(c));
+    });
+  });
+}
+
+function showViewerScene(index) {
+  if (isTransitioning || index < 0 || index >= scenes.length) return;
+  const overlay = document.getElementById('transition-overlay');
+  overlay.classList.add('fade');
+  setTimeout(() => {
+    scenes.forEach((s, i) => s.group.visible = i === index);
+    currentViewerIndex = index;
+    document.getElementById('scene-name').textContent = scenes[index].data.name;
+    document.getElementById('scene-counter').textContent = `${index + 1} / ${scenes.length}`;
+    document.getElementById('dots-container').innerHTML = scenes.map((_, i) => `<div class="dot ${i === index ? 'active' : ''}"></div>`).join('');
+    setTimeout(() => { overlay.classList.remove('fade'); isTransitioning = false; }, 100);
+  }, 400);
+  isTransitioning = true;
+}
+
+function nextViewerScene() { showViewerScene((currentViewerIndex + 1) % scenes.length); }
+function prevViewerScene() { showViewerScene((currentViewerIndex - 1 + scenes.length) % scenes.length); }
+
+function updateZoomDisplay() {
+  const el = document.getElementById('zoom-indicator');
+  if (el && camera) el.textContent = Math.round((90 / camera.fov) * 100) + '%';
+}
+
+function resizeViewer() {
+  const c = document.getElementById('viewer');
+  if (!c || !renderer || !camera) return;
+  const r = c.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return;
+  camera.aspect = r.width / r.height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(r.width, r.height);
+}
+
+function initViewer() {
+  const container = document.getElementById('viewer');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(90, 1, 0.1, 1000);
+  camera.position.set(0, 0, 0);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+  sceneGroup = new THREE.Group();
+  scene.add(sceneGroup);
+  window.addEventListener('resize', resizeViewer);
+  const cv = renderer.domElement;
+  cv.style.touchAction = 'none';
+  cv.addEventListener('pointerdown', e => {
+    prevPointer.x = e.clientX; prevPointer.y = e.clientY; isDragging = false;
+    document.getElementById('hint').classList.add('hidden');
+    pointerMap.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointerMap.size === 2) {
+      const pts = [...pointerMap.values()]; lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' && pointerMap.size === 2) {
+      pointerMap.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const pts = [...pointerMap.values()]; const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist > 0) { camera.fov += (lastPinchDist - dist) * 0.15; camera.fov = Math.max(20, Math.min(120, camera.fov)); camera.updateProjectionMatrix(); updateZoomDisplay(); }
+      lastPinchDist = dist; return;
+    }
+    if (!(e.buttons & 1)) { prevPointer.x = e.clientX; prevPointer.y = e.clientY; return; }
+    const dx = e.clientX - prevPointer.x, dy = e.clientY - prevPointer.y;
+    prevPointer.x = e.clientX; prevPointer.y = e.clientY;
+    if (!isDragging) { if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2) return; isDragging = true; }
+    rotEuler.setFromQuaternion(camera.quaternion);
+    rotEuler.y -= dx * 0.0025; rotEuler.x += dy * 0.0025;
+    rotEuler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, rotEuler.x));
+    camera.quaternion.setFromEuler(rotEuler);
+  });
+  cv.addEventListener('pointerup', e => {
+    pointerMap.delete(e.pointerId);
+    if (pointerMap.size < 2) lastPinchDist = 0;
+    if (pointerMap.size === 0) isDragging = false;
+  });
+  cv.addEventListener('pointerleave', () => { isDragging = false; pointerMap.clear(); lastPinchDist = 0; });
+  cv.addEventListener('click', e => { if (!isDragging) detectClick(e); });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault(); camera.fov += e.deltaY * 0.05; camera.fov = Math.max(20, Math.min(120, camera.fov));
+    camera.updateProjectionMatrix(); updateZoomDisplay();
+  }, { passive: false });
+  cv.addEventListener('dblclick', () => { if (scenes.length > 0) switchToHome(); });
+  animate();
+}
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+function detectClick(event) {
+  if (!renderer) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((event.clientX - r.left) / r.width) * 2 - 1;
+  pointer.y = -((event.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(hotspotObjects);
+  if (hits.length > 0 && hits[0].object.userData.targetId) {
+    const idx = scenes.findIndex(s => s.data.id === hits[0].object.userData.targetId);
+    if (idx >= 0) showViewerScene(idx);
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = Date.now() / 1000;
+  hotspotObjects.forEach((obj, i) => { const s = 1 + 0.15 * Math.sin(t * 2 + i); obj.scale.set(s, s, s); });
+  if (renderer && scene && camera) renderer.render(scene, camera);
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._timeout); el._timeout = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ─── GERENCIAR ─────────────────────────────────────────
+
+function openManage(clientId) {
+  const client = appData.clients.find(c => c.id === clientId);
+  if (!client || !client.panoramas || client.panoramas.length === 0) { toast('Nenhum ambiente'); return; }
+  document.getElementById('manage-title').textContent = `Gerenciar - ${client.name}`;
+  const body = document.getElementById('manage-body');
+  let html = '<div style="margin-bottom:12px;color:rgba(255,255,255,0.5);font-size:12px">Use ▲▼ para reordenar</div>';
+  client.panoramas.forEach((p, i) => {
+    html += `<div class="manage-item"><span class="handle">☰</span>
+      <input class="manage-name-input" value="${p.name}">
+      <button class="btn-up" data-idx="${i}" ${i === 0 ? 'style="opacity:0.2;pointer-events:none"' : ''}>▲</button>
+      <button class="btn-down" data-idx="${i}" ${i === client.panoramas.length - 1 ? 'style="opacity:0.2;pointer-events:none"' : ''}>▼</button>
+      <button class="btn-remove" data-idx="${i}">✕</button>
+    </div>`;
+  });
+  html += '<button class="btn-primary" onclick="saveManage(\'' + clientId + '\')" style="margin-top:16px">Salvar</button>';
+  body.innerHTML = html;
+  body.querySelectorAll('.btn-up').forEach(b => b.onclick = e => movePano(clientId, parseInt(e.target.dataset.idx), -1));
+  body.querySelectorAll('.btn-down').forEach(b => b.onclick = e => movePano(clientId, parseInt(e.target.dataset.idx), 1));
+  body.querySelectorAll('.btn-remove').forEach(b => b.onclick = e => removePano(clientId, parseInt(e.target.dataset.idx)));
+  openModal('modal-manage');
+}
+
+function movePano(clientId, idx, dir) {
+  const client = appData.clients.find(c => c.id === clientId);
+  if (!client || !client.panoramas) return;
+  const n = idx + dir;
+  if (n < 0 || n >= client.panoramas.length) return;
+  [client.panoramas[idx], client.panoramas[n]] = [client.panoramas[n], client.panoramas[idx]];
+  openManage(clientId);
+}
+
+function removePano(clientId, idx) {
+  if (!confirm('Remover este ambiente?')) return;
+  const client = appData.clients.find(c => c.id === clientId);
+  if (!client || !client.panoramas) return;
+  const pano = client.panoramas[idx];
+  idbDel(clientId + '/' + pano.fileName);
+  client.panoramas.splice(idx, 1);
+  saveData();
+  if (client.panoramas.length === 0) closeManage(); else openManage(clientId);
+  renderHome();
+}
+
+function saveManage(clientId) {
+  const client = appData.clients.find(c => c.id === clientId);
+  if (!client) return;
+  document.querySelectorAll('.manage-name-input').forEach((inp, i) => {
+    const v = inp.value.trim();
+    if (v && client.panoramas[i]) client.panoramas[i].name = v;
+  });
+  saveData(); closeManage(); renderHome(); toast('Atualizado');
+}
+
+function closeManage() { closeModal('modal-manage'); }
+
+window.createClient = createClient;
+window.pickImages = pickImages;
+window.saveImages = saveImages;
+window.openModal = openModal;
+window.closeModal = closeModal;
+window.toast = toast;
+window.addMoreImages = addMoreImages;
+window.openManage = openManage;
+window.closeManage = closeManage;
+window.saveManage = saveManage;
+window.movePano = movePano;
+window.removePano = removePano;
+
+// ─── BOOT ────────────────────────────────────────────────
+
+document.getElementById('btn-add').addEventListener('click', () => openModal('modal-new-client'));
+document.getElementById('btn-back').addEventListener('click', switchToHome);
+document.getElementById('prev-btn').addEventListener('click', prevViewerScene);
+document.getElementById('next-btn').addEventListener('click', nextViewerScene);
+document.addEventListener('keydown', e => {
+  if (document.getElementById('viewer-screen').classList.contains('active')) {
+    if (e.key === 'ArrowLeft') prevViewerScene();
+    if (e.key === 'ArrowRight') nextViewerScene();
+    if (e.key === 'Escape') switchToHome();
+  }
+});
+
+loadData();
+initViewer();
+renderHome();
+</script>
+</body>
+</html>
